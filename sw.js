@@ -1,10 +1,10 @@
 // Service Worker for 振動検知マップ PWA
 // v2: index.html への改名に追従 / 更新がすぐ反映されるようネットワーク優先に変更
-var CACHE_NAME = 'vibration-map-v2';
+var CACHE_NAME = 'vibration-map-v3';
 var CACHE_URLS = [
   '/',
   '/index.html',
-  '/suno-music.js',
+  '/vibe-music.js',
   '/manifest.json',
   '/warning.mp3',
   '/icon-192.png',

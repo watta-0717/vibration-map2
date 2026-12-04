@@ -213,7 +213,7 @@
     .popup-time  { color: var(--gm-muted); margin-bottom: 2px; }
     .popup-coords { color: var(--gm-muted); font-size: 10px; }
 
-    /* ===== 音楽（Suno） ===== */
+    /* ===== 音楽（作曲AI） ===== */
     .music-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gm-border); }
     .music-toggle { font-size: 12px; font-weight: 700; border-radius: 99px; padding: 6px 12px; cursor: pointer; flex-shrink: 0; border: 1px solid var(--gm-border); background: #f1f3f4; color: var(--gm-muted); }
     .music-toggle.on { background: #7b1fa2; border-color: #7b1fa2; color: #fff; }
@@ -233,7 +233,7 @@
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12px; font-weight: 500; color: var(--gm-text); margin-bottom: 4px; }
     .field input[type=text], .field input[type=password], .field input[type=url], .field input[type=number], .field select { width: 100%; font-size: 16px; padding: 8px 10px; border: 1px solid var(--gm-border); border-radius: 8px; background: #fff; color: var(--gm-text); }
-    .field .hint { font-size: 10px; color: var(--gm-muted); margin-top: 3px; line-height: 1.5; }
+    .settings-sheet .hint { font-size: 10px; color: var(--gm-muted); margin-top: 3px; line-height: 1.5; }
     .field-row { display: flex; gap: 10px; }
     .field-row .field { flex: 1; }
     .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--gm-text); margin-bottom: 12px; }
@@ -244,7 +244,7 @@
     .settings-actions button { flex: 1; padding: 11px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid var(--gm-border); background: #fff; color: var(--gm-text); }
     .settings-actions button.primary { background: #7b1fa2; border-color: #7b1fa2; color: #fff; }
   </style>
-  <script src="/suno-music.js"></script>
+  <script src="/vibe-music.js"></script>
 </head>
 <body>
 
@@ -335,53 +335,100 @@
     <div class="move-text" id="move-text">-- km/h</div>
 
   </div>
-  <!-- 振動から作曲（Suno） -->
+  <!-- 振動から作曲（Mureka / Suno） -->
   <div class="music-row">
     <button class="music-toggle" id="music-toggle" onclick="toggleMusic()">🎵 OFF</button>
     <div class="music-info">
       <div class="music-status" id="music-status">音楽オフ</div>
-      <div class="music-sub" id="music-sub">振動の頻度と大きさから Suno で作曲</div>
+      <div class="music-sub" id="music-sub">振動の頻度と大きさから AI で作曲</div>
     </div>
-    <button class="music-btn primary" id="music-play" onclick="SunoMusic.resume()" title="再生" hidden>▶</button>
-    <button class="music-btn" id="music-skip" onclick="SunoMusic.skip()" title="次の曲" hidden>⏭</button>
-    <button class="music-btn" id="music-settings" onclick="openMusicSettings()" title="Suno の設定">⚙</button>
+    <button class="music-btn primary" id="music-play" onclick="VibeMusic.resume()" title="再生" hidden>▶</button>
+    <button class="music-btn" id="music-skip" onclick="VibeMusic.skip()" title="次の曲" hidden>⏭</button>
+    <button class="music-btn" id="music-settings" onclick="openMusicSettings()" title="作曲の設定">⚙</button>
   </div>
 </div>
 
-<!-- ===== Suno 設定 ===== -->
+<!-- ===== 作曲の設定 ===== -->
 <div class="settings-overlay hidden" id="settings-overlay" onclick="if (event.target === this) closeMusicSettings()">
   <div class="settings-sheet">
-    <div class="settings-title">🎵 Suno 作曲の設定</div>
-    <div class="settings-note">振動を検知すると、直近1分の振動の「頻度」（検知回数・揺れのHz）と「大きさ」から曲調を決めて Suno に作曲を依頼し、届き次第再生します。</div>
+    <div class="settings-title">🎵 作曲の設定</div>
+    <div class="settings-note">振動を検知すると、直近1分の振動の「頻度」（検知回数・揺れのHz）と「大きさ」から曲調を決めて作曲AIに依頼し、届き次第再生します。</div>
+
+    <div class="field">
+      <label for="s-provider">作曲AI</label>
+      <select id="s-provider" onchange="showProviderFields(this.value)">
+        <option value="mureka">Mureka（公式API・インスト）</option>
+        <option value="suno">Suno（互換API）</option>
+      </select>
+    </div>
 
     <div class="field">
       <label for="s-proxy">プロキシURL（推奨）</label>
-      <input type="url" id="s-proxy" placeholder="https://suno-proxy.xxxx.workers.dev" autocomplete="off">
-      <div class="hint">suno-proxy/ の Cloudflare Worker の URL。APIキーをサーバー側に置けます。</div>
+      <input type="url" id="s-proxy" placeholder="https://music-proxy.xxxx.workers.dev" autocomplete="off">
+      <div class="hint">music-proxy/ の Cloudflare Worker の URL。APIキーをサーバー側に置けます。</div>
     </div>
     <div class="field">
       <label for="s-token">アプリトークン</label>
       <input type="password" id="s-token" placeholder="プロキシの APP_TOKEN（設定した場合）" autocomplete="off">
     </div>
-    <details>
-      <summary>プロキシなしで直接接続する（自分の端末だけで使う場合）</summary>
-      <div class="field">
-        <label for="s-key">Suno API キー</label>
-        <input type="password" id="s-key" placeholder="プロキシURLが空のときだけ使用" autocomplete="off">
-        <div class="hint">この端末の中だけに保存され、GitHub には含まれません。ブラウザから直接呼べない（CORS）サービスもあるので、その場合はプロキシを使ってください。</div>
-      </div>
-      <div class="field">
-        <label for="s-base">API ベースURL</label>
-        <input type="url" id="s-base" placeholder="https://api.sunoapi.org" autocomplete="off">
-      </div>
-      <div class="field">
-        <label for="s-callback">コールバックURL</label>
-        <input type="url" id="s-callback" placeholder="空なら自動で入れます" autocomplete="off">
-        <div class="hint">Suno が完了を知らせる先。アプリは自分で状況を確認するので、通知が届かなくても再生できます。</div>
-      </div>
-    </details>
 
-    <div class="field-row">
+    <!-- Mureka -->
+    <div data-provider="mureka">
+      <details>
+        <summary>プロキシなしで直接接続する（自分の端末だけで使う場合）</summary>
+        <div class="field">
+          <label for="s-mureka-key">Mureka API キー</label>
+          <input type="password" id="s-mureka-key" placeholder="プロキシURLが空のときだけ使用" autocomplete="off">
+          <div class="hint">この端末の中だけに保存され、GitHub には含まれません。Mureka はキーをブラウザに置かないよう案内しているので、公開する場合はプロキシを使ってください。</div>
+        </div>
+        <div class="field">
+          <label for="s-mureka-base">API ベースURL</label>
+          <input type="url" id="s-mureka-base" placeholder="https://api.mureka.ai" autocomplete="off">
+        </div>
+      </details>
+      <div class="field-row">
+        <div class="field">
+          <label for="s-mureka-model">モデル</label>
+          <select id="s-mureka-model">
+            <option value="auto">auto（最新）</option>
+            <option value="mureka-9.5">mureka-9.5</option>
+            <option value="mureka-9">mureka-9</option>
+            <option value="mureka-8">mureka-8</option>
+            <option value="mureka-7.6">mureka-7.6</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="s-mureka-count">1回で作る曲数</label>
+          <select id="s-mureka-count">
+            <option value="1">1曲</option>
+            <option value="2">2曲</option>
+            <option value="3">3曲</option>
+          </select>
+        </div>
+      </div>
+      <div class="hint" style="margin:-6px 0 12px;">曲数ぶん料金がかかります。曲の長さの指定は mureka-9.5 のときだけ送ります。</div>
+      <label class="check"><input type="checkbox" id="s-mureka-stream"> ストリーミング再生（試験的・完成前から鳴らす）</label>
+    </div>
+
+    <!-- Suno -->
+    <div data-provider="suno">
+      <details>
+        <summary>プロキシなしで直接接続する（自分の端末だけで使う場合）</summary>
+        <div class="field">
+          <label for="s-key">Suno API キー</label>
+          <input type="password" id="s-key" placeholder="プロキシURLが空のときだけ使用" autocomplete="off">
+          <div class="hint">この端末の中だけに保存され、GitHub には含まれません。</div>
+        </div>
+        <div class="field">
+          <label for="s-base">API ベースURL</label>
+          <input type="url" id="s-base" placeholder="https://api.sunoapi.org" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="s-callback">コールバックURL</label>
+          <input type="url" id="s-callback" placeholder="空なら自動で入れます" autocomplete="off">
+          <div class="hint">Suno が完了を知らせる先。アプリは自分で状況を確認するので、通知が届かなくても再生できます。</div>
+        </div>
+      </details>
       <div class="field">
         <label for="s-model">モデル</label>
         <select id="s-model">
@@ -391,10 +438,12 @@
           <option value="V5_5">V5_5</option>
         </select>
       </div>
-      <div class="field">
-        <label for="s-genre">ジャンル</label>
-        <select id="s-genre"></select>
-      </div>
+      <label class="check"><input type="checkbox" id="s-instrumental"> ボーカルなし（警告音声が聞き取りやすい）</label>
+    </div>
+
+    <div class="field">
+      <label for="s-genre">ジャンル</label>
+      <select id="s-genre"></select>
     </div>
     <div class="field-row">
       <div class="field">
@@ -417,7 +466,6 @@
         <option value="queue">今の曲が終わってから再生</option>
       </select>
     </div>
-    <label class="check"><input type="checkbox" id="s-instrumental"> ボーカルなし（警告音声が聞き取りやすい）</label>
 
     <div class="settings-actions">
       <button onclick="testMusicGeneration()">今すぐ作曲</button>
@@ -531,7 +579,7 @@
     badge.textContent = v.icon + ' ' + v.label;
     badge.style.display = 'flex';
 
-    SunoMusic.setThreshold(v.threshold);
+    VibeMusic.setThreshold(v.threshold);
 
     var lvs = v.levels;
     document.getElementById('meter-mid-label').textContent = lvs[1].max.toFixed(1);
@@ -676,17 +724,17 @@
     warningAudioEl.volume = 1.0;
   }
 
-  // 警告の間は Suno の曲を一時停止し、終わったら再開する
+  // 警告の間は作曲した曲を一時停止し、終わったら再開する
   var musicResumeTimer = null;
   function pauseMusicForWarning() {
-    SunoMusic.pauseForWarning();
+    VibeMusic.pauseForWarning();
     clearTimeout(musicResumeTimer);
     // 終了イベントが来ない場合の保険
     musicResumeTimer = setTimeout(resumeMusicAfterWarning, 8000);
   }
   function resumeMusicAfterWarning() {
     clearTimeout(musicResumeTimer);
-    setTimeout(function() { SunoMusic.resumeAfterWarning(); }, 300);
+    setTimeout(function() { VibeMusic.resumeAfterWarning(); }, 300);
   }
 
   function speakWarning() {
@@ -802,13 +850,13 @@
     var now2 = Date.now();
     var warmedUp = (now2 - sensorStartTime) > SENSOR_WARMUP_MS;
     // 作曲用に振動を集計（大きさ・揺れの周波数）
-    if (warmedUp) SunoMusic.pushSample(speed, ax - gravX, ay - gravY, az - gravZ);
+    if (warmedUp) VibeMusic.pushSample(speed, ax - gravX, ay - gravY, az - gravZ);
     if (warmedUp && speed > v.threshold && now2 - lastDetect > 1000) {
       lastDetect = now2;
       lastWarnTime = now2; // 新規記録直後は近接警告をスキップ
       if (currentPos) addMarker(speed, currentPos.coords.latitude, currentPos.coords.longitude);
-      // 振動を検知 → 条件を満たせば Suno に作曲を依頼（届き次第再生）
-      SunoMusic.onDetection(speed);
+      // 振動を検知 → 条件を満たせば作曲AIに依頼（届き次第再生）
+      VibeMusic.onDetection(speed);
     }
   }
 
@@ -898,7 +946,7 @@
   async function requestPermissions() {
     // Step0: 曲を後から自動再生できるよう、タップした瞬間に再生を許可しておく（iOS Safari）
     // await より前に呼ばないとユーザー操作扱いにならない
-    if (SunoMusic.getSettings().enabled) SunoMusic.unlock();
+    if (VibeMusic.getSettings().enabled) VibeMusic.unlock();
 
     // Step1: モーションセンサーの権限（iOS Safari）
     if (typeof DeviceMotionEvent !== 'undefined' &&
@@ -963,7 +1011,7 @@
       requestWakeLock();
     }
   });
-  // ===== 振動から作曲（Suno）UI =====
+  // ===== 振動から作曲（Mureka / Suno）UI =====
   function renderMusic(st) {
     var toggle = document.getElementById('music-toggle');
     toggle.textContent = st.enabled ? '🎵 ON' : '🎵 OFF';
@@ -973,13 +1021,13 @@
     if (!st.enabled) {
       text = '音楽オフ';
     } else if (!st.connection) {
-      text = '⚙ で Suno の接続先を設定してください';
+      text = '⚙ で ' + st.providerLabel + ' の接続先を設定してください';
     } else if (st.track) {
       var icon = st.pausedForWarning ? '⏸ 警告中 ' : (st.needsTap ? '⏸ タップで再生 ' : '▶ ');
       text = icon + (st.track.title || '再生中');
       if (st.generating) text += ' ・次の曲を作曲中 ' + st.generatingFor + '秒';
     } else if (st.generating) {
-      text = '🎼 作曲中… ' + st.generatingFor + '秒（届き次第再生）';
+      text = '🎼 ' + st.providerLabel + ' で作曲中… ' + st.generatingFor + '秒（届き次第再生）';
     } else if (st.lastError) {
       text = '⚠ ' + st.lastError;
       isErr = true;
@@ -994,42 +1042,49 @@
 
     var sub = document.getElementById('music-sub');
     if (st.enabled) {
-      var s = st.summary, p = SunoMusic.previewPlan();
+      var s = st.summary, p = VibeMusic.previewPlan();
       // 狭い画面でも曲調が見えるよう、結果（BPM・曲調）を先に出す
       sub.textContent = p.bpm + 'BPM ' + p.bandLabel + ' ← 頻度' + s.eventsPerMin.toFixed(1) + '回/分' +
         (s.hz != null ? '・' + s.hz.toFixed(0) + 'Hz' : '') +
         ' 大きさ' + s.avgSpeed.toFixed(2) + '/' + s.peakSpeed.toFixed(2) +
         ' (' + st.count + '/' + st.max + '曲)';
     } else {
-      sub.textContent = '振動の頻度と大きさから Suno で作曲';
+      sub.textContent = '振動の頻度と大きさから AI で作曲';
     }
 
     document.getElementById('music-play').hidden = !(st.track && st.needsTap);
     document.getElementById('music-skip').hidden = !st.track;
   }
-  SunoMusic.onUpdate(renderMusic);
+  VibeMusic.onUpdate(renderMusic);
   setInterval(function() {
-    if (SunoMusic.getSettings().enabled) renderMusic(SunoMusic.getState());
+    if (VibeMusic.getSettings().enabled) renderMusic(VibeMusic.getState());
   }, 1000);
 
   function toggleMusic() {
-    var on = !SunoMusic.getSettings().enabled;
-    SunoMusic.setEnabled(on);  // ONにしたタップで再生も許可しておく
-    if (on && !SunoMusic.getState().connection) openMusicSettings();
+    var on = !VibeMusic.getSettings().enabled;
+    VibeMusic.setEnabled(on);  // ONにしたタップで再生も許可しておく
+    if (on && !VibeMusic.getState().connection) openMusicSettings();
   }
 
   function openMusicSettings() {
-    var s = SunoMusic.getSettings();
+    var s = VibeMusic.getSettings();
     var g = document.getElementById('s-genre');
     if (!g.options.length) {
-      Object.keys(SunoMusic.genres).forEach(function(k) {
+      Object.keys(VibeMusic.genres).forEach(function(k) {
         var o = document.createElement('option');
-        o.value = k; o.textContent = SunoMusic.genres[k].label;
+        o.value = k; o.textContent = VibeMusic.genres[k].label;
         g.appendChild(o);
       });
     }
+    document.getElementById('s-provider').value = s.provider;
+    showProviderFields(s.provider);
     document.getElementById('s-proxy').value = s.proxyUrl;
     document.getElementById('s-token').value = s.appToken;
+    document.getElementById('s-mureka-key').value = s.murekaKey;
+    document.getElementById('s-mureka-base').value = s.murekaBase;
+    document.getElementById('s-mureka-model').value = s.murekaModel;
+    document.getElementById('s-mureka-count').value = String(s.murekaCount);
+    document.getElementById('s-mureka-stream').checked = s.murekaStream;
     document.getElementById('s-key').value = s.apiKey;
     document.getElementById('s-base').value = s.apiBase;
     document.getElementById('s-callback').value = s.callbackUrl || '';
@@ -1043,6 +1098,13 @@
     document.getElementById('settings-overlay').classList.remove('hidden');
   }
 
+  // 選んだ作曲AIの項目だけ表示
+  function showProviderFields(provider) {
+    document.querySelectorAll('[data-provider]').forEach(function(el) {
+      el.style.display = el.getAttribute('data-provider') === provider ? '' : 'none';
+    });
+  }
+
   function closeMusicSettings() {
     document.getElementById('settings-overlay').classList.add('hidden');
   }
@@ -1052,9 +1114,15 @@
       var v = parseInt(document.getElementById(id).value, 10);
       return isNaN(v) ? def : Math.min(hi, Math.max(lo, v));
     }
-    var cur = SunoMusic.getSettings();
+    var cur = VibeMusic.getSettings();
     return {
+      provider: document.getElementById('s-provider').value,
       proxyUrl: document.getElementById('s-proxy').value.trim(),
+      murekaKey: document.getElementById('s-mureka-key').value.trim(),
+      murekaBase: document.getElementById('s-mureka-base').value.trim() || 'https://api.mureka.ai',
+      murekaModel: document.getElementById('s-mureka-model').value,
+      murekaCount: parseInt(document.getElementById('s-mureka-count').value, 10) || 1,
+      murekaStream: document.getElementById('s-mureka-stream').checked,
       appToken: document.getElementById('s-token').value.trim(),
       apiKey: document.getElementById('s-key').value.trim(),
       apiBase: document.getElementById('s-base').value.trim() || 'https://api.sunoapi.org',
@@ -1070,22 +1138,22 @@
   }
 
   function saveMusicSettings() {
-    SunoMusic.updateSettings(readMusicSettingsForm());
+    VibeMusic.updateSettings(readMusicSettingsForm());
     closeMusicSettings();
   }
 
   function testMusicGeneration() {
     var patch = readMusicSettingsForm();
     patch.enabled = true;
-    SunoMusic.updateSettings(patch);
-    SunoMusic.unlock();  // タップ中に再生を許可
+    VibeMusic.updateSettings(patch);
+    VibeMusic.unlock();  // タップ中に再生を許可
     var reasons = {
       'no-connection': 'プロキシURLか API キーを入力してください',
       'in-flight': '作曲中です。届くまでお待ちください',
       'limit': '今回の上限に達しています（上限を増やすか、アプリを開き直してください）'
     };
     closeMusicSettings();
-    SunoMusic.generateNow().then(function(r) {
+    VibeMusic.generateNow().then(function(r) {
       if (reasons[r]) alert(reasons[r]);
     });
   }
