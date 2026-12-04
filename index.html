@@ -374,6 +374,11 @@
         <label for="s-base">API ベースURL</label>
         <input type="url" id="s-base" placeholder="https://api.sunoapi.org" autocomplete="off">
       </div>
+      <div class="field">
+        <label for="s-callback">コールバックURL</label>
+        <input type="url" id="s-callback" placeholder="空なら自動で入れます" autocomplete="off">
+        <div class="hint">Suno が完了を知らせる先。アプリは自分で状況を確認するので、通知が届かなくても再生できます。</div>
+      </div>
     </details>
 
     <div class="field-row">
@@ -1027,6 +1032,7 @@
     document.getElementById('s-token').value = s.appToken;
     document.getElementById('s-key').value = s.apiKey;
     document.getElementById('s-base').value = s.apiBase;
+    document.getElementById('s-callback').value = s.callbackUrl || '';
     document.getElementById('s-model').value = s.model;
     g.value = s.genre;
     document.getElementById('s-duration').value = s.durationSec;
@@ -1052,6 +1058,7 @@
       appToken: document.getElementById('s-token').value.trim(),
       apiKey: document.getElementById('s-key').value.trim(),
       apiBase: document.getElementById('s-base').value.trim() || 'https://api.sunoapi.org',
+      callbackUrl: document.getElementById('s-callback').value.trim(),
       model: document.getElementById('s-model').value,
       genre: document.getElementById('s-genre').value,
       durationSec: num('s-duration', 10, 360, cur.durationSec),

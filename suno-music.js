@@ -22,6 +22,7 @@
     appToken: '',            // プロキシの APP_TOKEN と同じ値（設定した場合のみ）
     apiKey: '',              // 直接接続用。プロキシ未設定時のみ使う。この端末の localStorage にだけ保存
     apiBase: 'https://api.sunoapi.org',
+    callbackUrl: '',         // 直接接続時の完了通知先（空なら自動）
     model: 'V6',
     durationSec: 90,         // 曲の長さ（V5_5 / V6 系のみ有効）
     cooldownSec: 90,         // 次の生成依頼までの最短間隔
@@ -241,6 +242,14 @@
     return null;
   }
 
+  // 直接接続時の完了通知先。未設定なら、公開中のサイト（https）なら自分のサイト、
+  // ローカルで開いている時は予約ドメイン example.com を入れておく（受け取りは不要）
+  function directCallbackUrl(settings) {
+    if (settings.callbackUrl) return settings.callbackUrl;
+    if (location.protocol === 'https:') return location.origin + '/suno-callback';
+    return 'https://example.com/suno-callback';
+  }
+
   async function apiFetch(kind, settings, arg) {
     const mode = connection(settings);
     if (!mode) throw new Error('Suno の接続先が未設定です（⚙ から設定）');
@@ -263,7 +272,9 @@
       if (kind === 'generate') {
         url = base + '/api/v1/generate';
         headers['Content-Type'] = 'application/json';
-        init = { method: 'POST', headers, body: JSON.stringify(arg) };
+        // sunoapi.org は callBackUrl 必須。結果はポーリングで取るので、通知が届かなくても再生できる
+        const body = Object.assign({}, arg, { callBackUrl: directCallbackUrl(settings) });
+        init = { method: 'POST', headers, body: JSON.stringify(body) };
       } else {
         url = base + '/api/v1/generate/record-info?taskId=' + encodeURIComponent(arg);
         init = { method: 'GET', headers };
@@ -477,7 +488,9 @@
       schedulePoll(gen, 1500);
     } catch (e) {
       if (gen !== generation) return 'cancelled';
+      state.count = Math.max(0, state.count - 1);  // 依頼自体が通らなかった分は上限に数えない
       fail(e);
+      return 'failed';
     }
     return 'started';
   }
